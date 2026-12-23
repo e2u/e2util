@@ -1,5 +1,3 @@
----
-
 # e2exec Documentation
 
 ## 項目概覽 / Project Overview
@@ -165,23 +163,59 @@ e2exec.NotNullThenFunc(ptr, func() { fmt.Println("非空 / Not Null") }, func() 
 }
 ```
 
+### 9. 基於布林值直接執行其中一個函數 / Execute One Function Based on Boolean
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/e2u/e2util/e2exec"
+)
+
+func main() {
+    // TrueThenFunc 會立即執行 true/false 其中一個，不返回函數
+    // TrueThenFunc executes exactly one branch immediately, returning nothing.
+    e2exec.TrueThenFunc(true,
+        func() { fmt.Println("真 / True") },
+        func() { fmt.Println("假 / False") },
+    )
+}
+```
+
+### 10. 空值檢查後執行 / Execute After Nil Check
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/e2u/e2util/e2exec"
+)
+
+func main() {
+    var m map[string]string
+    // m 為 nil：執行第一個函數；否則執行第二個
+    // m is nil: run the first function, otherwise the second.
+    e2exec.NullThenFunc(m,
+        func() { fmt.Println("空 / Null") },
+        func() { fmt.Println("非空 / Not Null") },
+    )
+}
+```
+
 ---
 
 ## 安裝步驟 / Installation Steps
 
-1. **確保 Go 環境**
-確認已安裝 Go（建議使用 1.16 或以上版本），並設置好 `GOPATH`。
-Ensure Go (version 1.16 or higher recommended) is installed and `GOPATH` is set.
+1. **確保 Go 環境 / Ensure Go Environment**：確認已安裝 Go（建議 1.16 或以上版本）。Confirm Go (1.16 or higher recommended) is installed.
+2. **下載項目 / Download the Package**：在終端運行以下命令 / run in your terminal:
 
-2. **下載項目**
-在終端運行以下命令 / Run the following command in your terminal:
-```bash
-go get -u github.com/e2u/e2util/e2exec
-```
+   ```bash
+   go get -u github.com/e2u/e2util/e2exec
+   ```
 
-3. **驗證安裝**
-在代碼中導入 `github.com/e2u/e2util/e2exec`，運行 `go build` 或 `go run`，若無錯誤則安裝成功。
-Import `github.com/e2u/e2util/e2exec` in your code and run `go build` or `go run`. Success indicates proper installation.
+3. **驗證安裝 / Verify Installation**：導入 `github.com/e2u/e2util/e2exec` 後運行 `go build` 或 `go run`，無錯誤即安裝成功。Import the package and run `go build` or `go run`; success means it is installed.
 
 ---
 
@@ -212,3 +246,11 @@ Import `github.com/e2u/e2util/e2exec` in your code and run `go build` or `go run
 **Error Handling**: All functions handle invalid inputs (e.g., empty args or non-error types) robustly, logging detailed info via `logrus`.
 
 ---
+
+## 注意事項 / Notes
+
+- **`Must`/`Must2` 不會 panic**：有錯誤時僅以 logrus 記錄並照常返回返回值，調用方仍須自行檢查與處理。Unlike many `Must` helpers, `Must`/`Must2` never panic — they log the error and return the value as-is; the caller still decides how to handle it.
+- **`SilentError` 參數約定**：單參數時須爲 error 類型；多參數時最後一個參數須爲 error（前面的參數會被忽略），否則僅輸出 Warn。Single-arg form expects an error; multi-arg form requires the last arg to be an error, otherwise only a warning is logged.
+- **`SilentError_old` 為舊版兼容**：行為與 `SilentError` 相同但單參數分支不做類型斷言保護，新代碼請用 `SilentError`。`SilentError_old` is the legacy variant without the type assertion guard; prefer `SilentError`.
+- **`TrueThen` 只返回函數引用**：不會立即執行，須另行調用；要立即執行請用 `TrueThenFunc`/`TrueThenExec`。`TrueThen` only selects a function reference — call it to run; use `TrueThenFunc`/`TrueThenExec` for immediate execution.
+- **`NotNullThenFunc`/`NullThenFunc` 依賴反射**：傳入不可 nil 的類型（如 `int`、非指針 struct）會在 `reflect.ValueOf(b).IsNil()` 處 panic，請傳指針、接口、map、slice、channel 或 func。They use reflection; passing a non-nilable type (e.g. `int`) panics — pass pointers, interfaces, maps, slices, channels or funcs.

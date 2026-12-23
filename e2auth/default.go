@@ -24,18 +24,18 @@ func (ne *noopEmailer) SendTemplateEmail(to string, data map[string]any) error {
 	return nil
 }
 
-//nolint:unused
+//lint:ignore U1000 default no-op OAuth provider kept as fallback implementation
 type noopOAuthProvider struct{}
 
-//nolint:unused
+//lint:ignore U1000 default no-op OAuth provider kept as fallback implementation
 func (nop *noopOAuthProvider) GetAuthURL(state string) string { return "" }
 
-//nolint:unused
+//lint:ignore U1000 default no-op OAuth provider kept as fallback implementation
 func (nop *noopOAuthProvider) ExchangeCode(code, redirectURI string) (string, string, error) {
 	return "", "", nil
 }
 
-//nolint:unused
+//lint:ignore U1000 default no-op OAuth provider kept as fallback implementation
 func (nop *noopOAuthProvider) GetUserInfo(accessToken string) (map[string]any, error) {
 	return map[string]any{}, nil
 }

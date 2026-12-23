@@ -122,25 +122,14 @@ e2error.ErrIllegalParameter("age"),
 
 ## 安裝步驟 / Installation Steps
 
-1. **確保 Go 環境**
-確認已安裝 Go（建議使用 1.16 或以上版本），並設置好 `GOPATH`。
-2. **下載項目**
-在終端運行以下命令：
-```bash
-go get -u github.com/e2u/e2util/e2error
-```
-3. **驗證安裝**
-在代碼中導入 `github.com/e2u/e2util/e2error`，運行 `go build` 或 `go run`，若無錯誤則安裝成功。
+1. **確保 Go 環境 / Ensure Go Environment**：確認已安裝 Go（建議 1.16 或以上版本）。Confirm Go (1.16 or higher recommended) is installed.
+2. **下載項目 / Download the Package**：在終端運行以下命令 / run in your terminal:
 
-1. **Ensure Go Environment**
-Confirm Go (version 1.16 or higher recommended) is installed and `GOPATH` is set.
-2. **Download the Package**
-Run the following command in your terminal:
-```bash
-go get -u github.com/e2u/e2util/e2error
-```
-3. **Verify Installation**
-Import `github.com/e2u/e2util/e2error` in your code and run `go build` or `go run`. Success indicates proper installation.
+   ```bash
+   go get -u github.com/e2u/e2util/e2error
+   ```
+
+3. **驗證安裝 / Verify Installation**：導入 `github.com/e2u/e2util/e2error` 後運行 `go build` 或 `go run`，無錯誤即安裝成功。Import the package and run `go build` or `go run`; success means it is installed.
 
 ---
 
@@ -159,4 +148,11 @@ Import `github.com/e2u/e2util/e2error` in your code and run `go build` or `go ru
 - **Flexible Usage**: Supports dynamic error messages, adaptable to various scenarios.
 
 ---
-```
+
+## 注意事項 / Notes
+
+- **ErrXxx 是函數值而非哨兵錯誤**：`ErrConfigureError`、`ErrUnknown` 等都是返回新 error 的 func 值（內部用 `fmt.Errorf`），每次調用產生新實例，**不可**用 `==` 比較。The `ErrXxx` names are function values returning fresh errors (via `fmt.Errorf`); never compare them with `==`.
+- **不包裝錯誤鏈**：生成的錯誤不含 `%w`，如需保留原始錯誤鏈，請在調用方自行 `fmt.Errorf("...: %w", err)` 包裝。Generated errors do not wrap; wrap with `%w` yourself if you need the error chain.
+- **`CheckErrors` 語義**：`stop=true` 時返回**第一個**非空錯誤；`stop=false` 時返回**最後一個**錯誤（即使中間有非空錯誤，也會被後面的 nil 覆蓋爲 nil）；全部爲 nil 時返回 nil。With `stop=true` it returns the first non-nil error; with `stop=false` it returns the last error in the list (a trailing nil yields nil).
+- **靜默檢查爲反向遍歷**：`SilentCheckFunc` 與 `SilentCheckErrs` 使用 `slices.Backward` **倒序**執行/檢查，適合 cleanup 類場景；兩者只記 logrus 日誌、不中斷、不返回錯誤。Both iterate in reverse (cleanup-friendly) and only log via logrus without interrupting or returning.
+- **日誌等級**：所有靜默檢查均以 `Error` 等級輸出（`Received error: ...`），可據此調整 logrus 配置。Silent helpers always log at Error level (`Received error: ...`).

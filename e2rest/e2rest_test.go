@@ -1,21 +1,31 @@
 package e2rest
 
 import (
+	"fmt"
+	"os"
 	"testing"
 	"time"
 
 	"github.com/e2u/e2util/e2crypto"
-	"github.com/e2u/e2util/e2exec"
 	"github.com/e2u/e2util/e2test"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
-var db = e2exec.Must(gorm.Open(postgres.Open("host=pgsql-dev port=5432 user=pgsql password=123456 dbname=e2util_dev sslmode=disable TimeZone=UTC application_name=e2util")))
+var db *gorm.DB
 
 func TestMain(m *testing.M) {
-	db.AutoMigrate(Table{})
-	m.Run()
+	var err error
+	db, err = gorm.Open(postgres.Open("host=pgsql-dev port=5432 user=pgsql password=123456 dbname=e2util_dev sslmode=disable TimeZone=UTC application_name=e2util"))
+	if err != nil {
+		fmt.Println("postgres not available, skipping e2rest tests:", err)
+		os.Exit(0)
+	}
+	if err := db.AutoMigrate(&Table{}); err != nil {
+		fmt.Println("automigrate failed:", err)
+		os.Exit(1)
+	}
+	os.Exit(m.Run())
 }
 
 type Table struct {

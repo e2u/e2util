@@ -1,10 +1,10 @@
 package e2auth
 
 import (
+	"github.com/google/uuid"
 	"net/http"
 	"strings"
 	"time"
-	"uuid"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
@@ -25,7 +25,7 @@ func resetPassword(c *gin.Context) {
 		return
 	}
 
-	token, err := generateRecoverToken(uuid.NewV4().String(), user.Id, durationRecover, cfg)
+	token, err := generateRecoverToken(uuid.New().String(), user.Id, durationRecover, cfg)
 	if err != nil {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, errResp(ErrCodeInternalServerError, err))
 		return

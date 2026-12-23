@@ -2,6 +2,8 @@ package e2auth
 
 import (
 	"fmt"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -10,6 +12,9 @@ import (
 )
 
 var cfg *routerConfig
+
+// schemaNamePattern allowlists identifiers interpolated into CREATE SCHEMA.
+var schemaNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 func authModels() []any {
 	return []any{&User{}, &PasswordResetToken{}, &OTPRecoveryCode{}, &Session{}, &OAuth2Token{}, &Configuration{}}
@@ -31,12 +36,41 @@ func newRouterConfig(db *gorm.DB, opts ...RouterOption) *routerConfig {
 	for _, opt := range opts {
 		opt(c)
 	}
+	if defaults := insecureDefaults(c); len(defaults) > 0 {
+		logrus.Warnf("e2auth: insecure/no-op defaults in use: %s; configure them via the matching With* options before production", strings.Join(defaults, ", "))
+	}
 	return c
+}
+
+// insecureDefaults lists config fields still holding insecure or no-op
+// values after options were applied.
+func insecureDefaults(c *routerConfig) []string {
+	var out []string
+	if string(c.secretKey) == defaultSecretKey {
+		out = append(out, "secret_key (WithSecretKey)")
+	}
+	if _, ok := c.emailer.(*noopEmailer); ok {
+		out = append(out, "emailer (WithEmailer)")
+	}
+	if _, ok := c.rateLimiter.(*noopRateLimiter); ok {
+		out = append(out, "rateLimiter (WithRateLimiter)")
+	}
+	if _, ok := c.captchaService.(*noopCAPTCHAService); ok {
+		out = append(out, "captchaService (WithCAPTCHAService)")
+	}
+	if _, ok := c.eventNotifier.(*noopEventNotifier); ok {
+		out = append(out, "eventNotifier (WithEventNotifier)")
+	}
+	return out
 }
 
 func migrateAuthTables(db *gorm.DB) {
 	if db.Name() == "postgres" && cfg != nil && cfg.tableSchema != "" {
-		if err := db.Exec(fmt.Sprintf("CREATE SCHEMA IF NOT EXISTS %s", cfg.tableSchema)).Error; err != nil {
+		// CREATE SCHEMA cannot be parameterized; allowlist the identifier to
+		// keep the interpolated DDL safe.
+		if !schemaNamePattern.MatchString(cfg.tableSchema) {
+			logrus.WithField("model", "e2auth").Warnf("invalid table schema %q skipped", cfg.tableSchema)
+		} else if err := db.Exec(fmt.Sprintf("CREATE SCHEMA IF NOT EXISTS %s", cfg.tableSchema)).Error; err != nil {
 			logrus.WithField("model", "e2auth").Warnf("create schema %s: %v", cfg.tableSchema, err)
 		}
 	}
@@ -61,15 +95,17 @@ func RegisterRouters(router gin.IRouter, db *gorm.DB, opts ...RouterOption) {
 func registerAuthRoutes(router gin.IRouter) {
 	auth := router.Group("/auth")
 	auth.Use(loggingMiddleware(cfg.logger))
+	auth.Use(csrfMiddleware())
 	{
+		auth.GET("/csrf", csrfEndpoint)
 		/* done */ auth.POST("/login", rateLimitMiddleware(cfg.rateLimiter, 5, time.Minute), login)
 		/* done */ auth.POST("/register", rateLimitMiddleware(cfg.rateLimiter, 3, time.Minute), register)
 		/* done */ auth.POST("/reset-password", rateLimitMiddleware(cfg.rateLimiter, 3, time.Minute), resetPassword)
 		/* done */ auth.POST("/reset-password/confirm", rateLimitMiddleware(cfg.rateLimiter, 3, time.Minute), resetPasswordConfirm)
 		/* done */ auth.GET("/logout", logout)
-		auth.POST("/unlock-account", unlockAccount)
+		auth.POST("/unlock-account", rateLimitMiddleware(cfg.rateLimiter, 5, time.Minute), unlockAccount)
 		auth.GET("/oauth/:provider", oauthProvider)
-		auth.GET("/oauth/:provider/callback", oauthCallback)
+		auth.GET("/oauth/:provider/callback", rateLimitMiddleware(cfg.rateLimiter, 30, time.Minute), oauthCallback)
 		auth.POST("/captcha/verify", captchaVerify)
 		if cfg == nil || !cfg.disablePages {
 			auth.GET("/login", pageLogin)

@@ -2,9 +2,9 @@ package e2auth
 
 import (
 	"errors"
+	"github.com/google/uuid"
 	"net/http"
 	"strings"
-	"uuid"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
@@ -41,7 +41,7 @@ func register(c *gin.Context) {
 		return
 	}
 
-	id := uuid.NewV4().String()
+	id := uuid.New().String()
 	newUser := &User{
 		Id:            id,
 		Name:          input.Username,

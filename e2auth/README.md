@@ -18,7 +18,7 @@ go get github.com/e2u/e2util/e2auth
 
 依賴：`e2app`（設定 + DB）、`e2db`（連線／遷移）、`e2gin`（HTTP）。亦可只用 `e2db` + Gin，見下「只接 e2db」。
 
-Depends on `e2app` (config + DB), `e2db` (connect/migrate), and `e2gin` (HTTP). You can also wire `e2db` + Gin only; see “Register with e2db only”.
+Depends on `e2app` (config + DB), `e2db` (connect/migrate), and `e2gin` (HTTP). You can also wire `e2db` + Gin only; see 「Register with e2db only」.
 
 ---
 
@@ -418,6 +418,44 @@ e2auth.Mount(eng, app,
 
 `*logrus.Logger` 已符合 `Logger`。
 
+### 內建 helper / Built-in helpers
+
+| 類型 / Type | 說明 / Meaning |
+| --- | --- |
+| `ConsoleLogger` | 寫 stdout 嘅簡易 `Logger` 實作 |
+| `NoopLogger` | 全部 no-op 嘅 `Logger`，想關日誌時用 |
+| `ModeEmailer` | 空 `Emailer` 實作（不寄信） |
+| `MockStorage` | 回固定假資料嘅測試替身（user `Tom`／session token 等），俾 unit test 用， production 勿用 |
+
+```go
+e2auth.Mount(eng, app,
+	e2auth.WithLogger(&e2auth.NoopLogger{}), // 關日誌 / disable logging
+)
+```
+
+---
+
+## 資料模型 / Models
+
+所有模型嵌入 `e2db.Model`（含 `Id` 等），表名可用 `WithTableSchema` 改 schema。
+
+All models embed `e2db.Model`; use `WithTableSchema` to change the Postgres schema.
+
+| 類型 / Type | 用途 / Purpose |
+| --- | --- |
+| `User` | 用戶：`Name`、`Email`、`EmailVerified`、`PasswordHash`、`Roles`（`[]string`，含 `"admin"` 即管理員）、`OTPEnable`／`OTPSecret`（MFA）、`FailedLoginAttempts`／`LockedUntil`（鎖戶）、`OAuth2Providers`／`ExternalID`（OAuth） |
+| `Session` | 會話：`SessionId`、`UserId`、`Token`（JWT）、`ExpiresAt`、`Revoked`、`IPAddress` |
+| `PasswordResetToken` | 重設密碼 token：`Token`、`ExpiresAt` |
+| `OTPRecoveryCode` | MFA 備用碼：`Code`（hashed）、`Used` |
+| `OAuth2Token` | OAuth token：`UserId`、`Provider`、`AccessToken`／`RefreshToken`（`json:"-"`）、`ExpiresAt`；`(user_id, provider)` 唯一 |
+| `Configuration` | 鍵值設定表：`Key`（unique）、`Value`、`Comment`；對應 `GET/PUT /auth/admin/config` |
+
+方法 / Methods：`User.Sanitize()`、`PasswordResetToken.Sanitize()` 會 `TrimSpace` 主要字串欄位；各模型均有 `TableName()`。
+
+Response types：`APIResponse`（`Status StatusCode` + `ErrCode` + `ErrMessage`，自帶 `MarshalJSON`）；`StatusCode` 係 `"success"` / `"error"`。
+
+同 Emailer 交換嘅 payload 結構（供實作 `SendTemplateEmail` 時用）：`ChangeEmailSubject`（`CurrentEmail`、`NewEmail`、`Code`）、`SessionSubject`（`SessionId`、`UserId`）、`UnlockSubject`（`UserId`）。
+
 ---
 
 ## 選項一覽 / Options
@@ -442,6 +480,41 @@ e2auth.Mount(eng, app,
 Later options override secrets/logger inferred by `Mount`.
 
 ---
+
+## CSRF 保護
+
+所有 `/auth/*` 表單 POST 行緊 double-submit cookie 保護：
+
+- GET 任何 `/auth/*` 頁會自動設定 `e2auth_csrf` cookie（HttpOnly），內建 HTML 表單已包含隱藏 `csrf_token` 欄位。
+- 表單／cookie 調用者：POST 要帶同 cookie 一致嘅 `csrf_token` 欄位（或 `X-CSRF-Token` header），否則回 403 `invalid_csrf_token`。
+- 兩類請求豁免（瀏覽器跨站偽造唔到）：帶 `Authorization` header、或 `Content-Type: application/json`。
+- SPA 讀唔到 HttpOnly cookie，改用 `GET /auth/csrf` 攞 token。
+
+## 通用 OAuth provider
+
+唔使自己寫 OAuth 流程，標準 OAuth 2.0 授權碼服務器直接配置：
+
+```go
+providers := e2auth.OAuthProviders{
+	"google": e2auth.NewGoogleOAuthProvider(clientID, clientSecret,
+		"https://app.example.com/auth/oauth/google/callback"),
+	"github": e2auth.NewGitHubOAuthProvider(clientID, clientSecret,
+		"https://app.example.com/auth/oauth/github/callback"),
+	// 其他供應商（Keycloak、Auth0、自建 IdP…）：
+	"keycloak": e2auth.NewOAuth2Provider(e2auth.OAuth2ProviderConfig{
+		Name: "keycloak",
+		AuthURL: "https://idp.example.com/authorize", TokenURL: "https://idp.example.com/token",
+		UserInfoURL: "https://idp.example.com/userinfo",
+		ClientID: clientID, ClientSecret: clientSecret,
+		RedirectURL: "https://app.example.com/auth/oauth/keycloak/callback",
+		Scopes: []string{"openid", "email", "profile"},
+	}),
+}
+
+e2auth.Mount(eng, app, e2auth.WithOAuthProviders(providers))
+```
+
+user info 回嘅 JSON 會自動探測 `email`／`id`／`sub`／`name`／`login` 等常見欄位名。
 
 ## 你唔使做嘅嘢 / What you should not rebuild
 

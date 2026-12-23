@@ -168,51 +168,100 @@ close(tasks)
 results := e2concurrent.DefaultExec(nil, tasks)
 for result := range results {
 fmt.Println("Result:", result.Value, "Duration:", result.Trace.Duration) // Result: 42 Duration: <duration>
-	}
-	}
-	```
+}
+}
+```
 
-	---
+### 6. 自定義上下文與追蹤 ID / Custom Context and Refer ID
 
-	## 安裝步驟 / Installation Steps
+Use `WithContext` to attach a context (for cancellation) and `WithRefer` to set a custom tracking ID.
 
-	1. **確保 Go 環境**
-	確認已安裝 Go（建議使用 1.16 或以上版本），並設置好 `GOPATH`。
-	2. **下載項目**
-	在終端運行以下命令：
-	```bash
-	go get -u github.com/e2u/e2util/e2concurrent
-	```
-	3. **驗證安裝**
-	在代碼中導入 `github.com/e2u/e2util/e2concurrent`，運行 `go build` 或 `go run`，若無錯誤則安裝成功。
+```go
+package main
 
-	1. **Ensure Go Environment**
-	Confirm Go (version 1.16 or higher recommended) is installed and `GOPATH` is set.
-	2. **Download the Package**
-	Run the following command in your terminal:
-	```bash
-	go get -u github.com/e2u/e2util/e2concurrent
-	```
-	3. **Verify Installation**
-	Import `github.com/e2u/e2util/e2concurrent` in your code and run `go build` or `go run`. Success indicates proper installation.
+import (
+"context"
+"fmt"
+"time"
 
-	---
+"github.com/e2u/e2util/e2concurrent"
+)
 
-	## 功能描述 / Features
+type RefTask struct{}
 
-	- **並發任務執行**：`Exec` 和 `DefaultExec` 支持以指定並發數執行任務，並提供結果通道。
-	- **任務配置**：支持通過 `WithTimeout`、`WithContext`、`WithRefer` 和 `WithRetainInput` 自定義任務行為。
-	- **泛型支持**：使用泛型實現類型安全的輸入和輸出，適配不同數據類型。
-	- **執行追蹤**：`Trace` 結構記錄任務執行時間和元數據，便於調試和監控。
-	- **上下文控制**：支持通過上下文（`context.Context`）取消任務或設置超時。
-	- **錯誤處理**：任務執行結果包含錯誤信息，支持超時和取消錯誤。
+func (r *RefTask) ConcurrentRun(arg e2concurrent.Arg[string]) e2concurrent.Result[string] {
+return e2concurrent.Result[string]{Value: arg.Value}
+}
 
-	- **Concurrent Task Execution**: `Exec` and `DefaultExec` support executing tasks with a specified concurrency limit, providing a result channel.
-	- **Task Configuration**: Supports customizing task behavior with `WithTimeout`, `WithContext`, `WithRefer`, and `WithRetainInput`.
-	- **Generic Support**: Uses generics for type-safe input and output, adapting to different data types.
-	- **Execution Tracing**: The `Trace` struct records task execution timing and metadata for debugging and monitoring.
-	- **Context Control**: Supports task cancellation or timeout via `context.Context`.
-	- **Error Handling**: Task results include error information, supporting timeout and cancellation errors.
+func main() {
+ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+defer cancel()
 
-	---
-	```
+tasks := make(chan e2concurrent.Task[string, string], 1)
+task := e2concurrent.NewTask(&RefTask{}, "job-1",
+
+e2concurrent.WithContext[string, string](ctx),
+
+e2concurrent.WithRefer[string, string]("my-refer-id"),
+)
+tasks <- task
+close(tasks)
+
+results := e2concurrent.DefaultExec(ctx, tasks)
+for result := range results {
+fmt.Println(result.Value, result.Trace.Refer) // job-1 my-refer-id
+fmt.Println(result.Trace.StartAt)             // 任務開始時間
+}
+}
+```
+
+---
+
+## 安裝步驟 / Installation Steps
+
+1. **確保 Go 環境**
+確認已安裝 Go，並設置好 `GOPATH`。
+2. **下載項目**
+在終端運行以下命令：
+```bash
+go get -u github.com/e2u/e2util/e2concurrent
+```
+3. **驗證安裝**
+在代碼中導入 `github.com/e2u/e2util/e2concurrent`，運行 `go build` 或 `go run`，若無錯誤則安裝成功。
+
+1. **Ensure Go Environment**
+Confirm Go is installed and `GOPATH` is set.
+2. **Download the Package**
+Run the following command in your terminal:
+```bash
+go get -u github.com/e2u/e2util/e2concurrent
+```
+3. **Verify Installation**
+Import `github.com/e2u/e2util/e2concurrent` in your code and run `go build` or `go run`. Success indicates proper installation.
+
+---
+
+## 功能描述 / Features
+
+- **並發任務執行**：`Exec` 和 `DefaultExec` 支持以指定並發數執行任務，並提供結果通道。
+- **任務配置**：支持通過 `WithTimeout`、`WithContext`、`WithRefer` 和 `WithRetainInput` 自定義任務行為。
+- **泛型支持**：使用泛型實現類型安全的輸入和輸出，適配不同數據類型。
+- **執行追蹤**：`Trace` 結構記錄任務執行時間和元數據（`Id`、`Refer`、`StartAt`、`Duration`），便於調試和監控。
+- **上下文控制**：支持通過上下文（`context.Context`）取消任務或設置超時。
+- **錯誤處理**：任務執行結果包含錯誤信息，支持超時和取消錯誤。
+
+- **Concurrent Task Execution**: `Exec` and `DefaultExec` support executing tasks with a specified concurrency limit, providing a result channel.
+- **Task Configuration**: Supports customizing task behavior with `WithTimeout`, `WithContext`, `WithRefer`, and `WithRetainInput`.
+- **Generic Support**: Uses generics for type-safe input and output, adapting to different data types.
+- **Execution Tracing**: The `Trace` struct records task execution timing and metadata (`Id`, `Refer`, `StartAt`, `Duration`) for debugging and monitoring.
+- **Context Control**: Supports task cancellation or timeout via `context.Context`.
+- **Error Handling**: Task results include error information, supporting timeout and cancellation errors.
+
+---
+
+## 注意事項 / Notes
+
+- `DefaultExec(ctx, tasks)` 與 `Exec(ctx, maxConcurrency, tasks, bufferSize)` 的 `ctx` 為上層上下文；傳 `nil` 時內部會自建背景 context。任務本身也可用 `WithContext` 覆蓋。
+- 任務需實現 `WorkFunc[In, Out]` 接口（`ConcurrentRun(arg Arg[In]) Result[Out]`），透過 `NewTask(fn, value, opts...)` 組裝。
+- `Result.Arg` 只有開啟 `WithRetainInput(true)` 時才會帶有原始輸入。
+- `Exec` 回傳的通道在全部任務完成後關閉，請以 `range` 消費至關閉。

@@ -2,9 +2,9 @@ package e2auth
 
 import (
 	"fmt"
+	"github.com/google/uuid"
 	"net/http"
 	"time"
-	"uuid"
 
 	"github.com/gin-gonic/gin"
 )

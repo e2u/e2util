@@ -164,6 +164,44 @@ fmt.Println("Fake cache value:", value) // nil
 }
 ```
 
+### 6. 直接使用 FakeCacheStore / Using FakeCacheStore Directly
+
+`NewFakeCacheStore[T]()` 可建立型別化的假存儲（`Get` 回傳零值、其餘操作均為 no-op），適合測試或禁用緩存。
+
+`NewFakeCacheStore[T]()` creates a typed fake store (`Get` returns the zero value; all other operations are no-ops), useful for tests or disabling caching.
+
+```go
+import (
+    "context"
+    "fmt"
+
+    "github.com/e2u/e2util/e2cache"
+)
+
+func main() {
+    fc := e2cache.NewFakeCacheStore[string]()
+    _ = fc.Set(context.Background(), "k", "v")
+    v, _ := fc.Get(context.Background(), "k")
+    fmt.Println(v, fc.GetType()) // "" fake
+}
+```
+
+---
+
+## 配置 / Configuration
+
+`Config` 欄位 / fields：
+
+| 欄位 / field | 說明 / description |
+| --- | --- |
+| `Enable bool` | 由上層（如 `e2app` 的 `[cache]` 設定）決定是否啟用緩存 / gating flag used by上層 (e.g. `e2app` `[cache]` config); `e2cache.New` 本身不看此欄位 / `e2cache.New` itself does not inspect it |
+| `Type string` | `redis`、`memory`，其他值（含空字串）一律 fallback 到 fake / `redis`, `memory`; any other value (including empty) falls back to fake |
+| `Dsn string` | `redis` 類型的連線字串，例如 `redis://localhost:6379/0` / connection URL for the `redis` type, e.g. `redis://localhost:6379/0` |
+
+`New` 回傳的 `Connect` 內嵌 `*cache.Cache[any]`（eko/gocache），因此 `Get`、`Set`、`GetWithTTL`、`Delete`、`Invalidate`、`Clear`、`GetType` 可直接使用；初始化失敗時錯誤放在 `Connect.Err`（例如 Redis DSN 解析失敗）。
+
+`New` returns a `Connect` embedding `*cache.Cache[any]` (eko/gocache), so `Get`, `Set`, `GetWithTTL`, `Delete`, `Invalidate`, `Clear`, and `GetType` are available directly; initialization errors (e.g. an unparsable Redis DSN) are reported via `Connect.Err`.
+
 ---
 
 ## 安裝步驟 / Installation Steps
@@ -196,13 +234,22 @@ Import `github.com/e2u/e2util/e2cache` in your code and run `go build` or `go ru
 - **緩存設置**：`Set` 方法存儲鍵值對，支持過期時間配置。
 - **緩存獲取**：`Get` 和 `GetWithTTL` 方法檢索緩存值及其剩餘有效時間。
 - **緩存管理**：提供 `Delete`（刪除單鍵）、`Invalidate`（失效緩存）和 `Clear`（清空緩存）功能。
-- **假緩存**：`FakeCacheStore` 提供無實際存儲的模擬實現，方便測試或禁用緩存。
+- **假緩存**：`FakeCacheStore` 提供無實際存儲的模擬實現，方便測試或禁用緩存；可用 `NewFakeCacheStore[T]()` 直接建立。
+- **配置驅動**：`Config{Enable, Type, Dsn}`；`Type` 為 `redis` / `memory`，其他值 fallback 到 fake；錯誤經 `Connect.Err` 回報。
 
 - **Multi-Backend Support**: Supports Redis (`redis`), in-memory (`memory`), and fake (`fake`) storage types.
 - **Cache Setting**: The `Set` method stores key-value pairs with optional expiration.
 - **Cache Retrieval**: The `Get` and `GetWithTTL` methods retrieve values and their remaining TTL.
 - **Cache Management**: Offers `Delete` (remove single key), `Invalidate` (invalidate cache), and `Clear` (wipe all cache) operations.
-- **Fake Cache**: `FakeCacheStore` provides a no-op implementation for testing or disabling caching.
+- **Fake Cache**: `FakeCacheStore` provides a no-op implementation for testing or disabling caching; build it directly with `NewFakeCacheStore[T]()`.
+- **Config-Driven**: `Config{Enable, Type, Dsn}`; `Type` is `redis` / `memory`, anything else falls back to fake; errors surface via `Connect.Err`.
 
 ---
-```
+
+## 注意事項 / Notes
+
+- `Type: "redis"` 需要外部 Redis 服務；`Dsn` 使用 `redis://` URL 格式，解析失敗時 `Connect.Err` 非 nil 且 `Connect.Cache` 不可用 / `Type: "redis"` requires an external Redis server; `Dsn` must be a `redis://` URL. On a parse failure `Connect.Err` is set and `Connect.Cache` is unusable.
+- `memory` 類型使用 `patrickmn/go-cache`，預設永不過期（TTL 由 `store.Option` 於單次 `Set` 指定）/ the `memory` type uses `patrickmn/go-cache` with no default expiration (set per-key TTLs via `store.Option` on `Set`).
+- `Enable` 欄位由 `e2app` 等在呼叫 `New` 前檢查，`e2cache.New` 本身不讀它 / `Enable` is checked by callers such as `e2app` before invoking `New`; `e2cache.New` itself ignores it.
+
+---

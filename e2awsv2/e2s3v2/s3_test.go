@@ -19,6 +19,9 @@ func TestParseS3Path(t *testing.T) {
 	if bucket != "only-bucket" {
 		t.Errorf("bucket = %q", bucket)
 	}
+	if key != "" {
+		t.Errorf("key = %q, want empty", key)
+	}
 
 	if _, _, err := s.ParseS3Path("https://example.com/x"); err == nil {
 		t.Fatal("expected error for non-s3 path")

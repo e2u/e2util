@@ -5,6 +5,7 @@ import (
 	"context"
 	_ "embed"
 	"fmt"
+	"github.com/google/uuid"
 	"html/template"
 	"io"
 	"io/fs"
@@ -22,7 +23,6 @@ import (
 	"sync"
 	"syscall"
 	"time"
-	"uuid"
 
 	"github.com/aws/aws-lambda-go/lambda"
 	ginadapter "github.com/awslabs/aws-lambda-go-api-proxy/gin"
@@ -241,7 +241,7 @@ func loadIndexPage(sfs []*StaticFiles) []byte {
 }
 
 // loadHTMLPage 从静态文件中加载指定名称的 HTML 文件
-// 例如 name="login" 会查找 login.html 或 login.htm
+// 例如 name="login" 会查找 login.html 或 login.htm；找不到时返回 nil
 func loadHTMLPage(sfs []*StaticFiles, name string) []byte {
 	for _, ext := range []string{".html", ".htm"} {
 		fileName := name + ext
@@ -262,7 +262,7 @@ func loadHTMLPage(sfs []*StaticFiles, name string) []byte {
 			}
 		}
 	}
-	return []byte("<!DOCTYPE html><head><title>404</title></head><body><h1>Page Not Found!</h1></body></html>")
+	return nil
 }
 
 // hasHTMLPage 检查是否存在指定名称的 HTML 文件
@@ -327,7 +327,7 @@ func startPprof(ctx context.Context, eng *gin.Engine, opt *Option) {
 // 支持 SPA 和非 SPA 应用：
 //   - 非 SPA: /login → 查找并返回 login.html
 //   - SPA: 如果找不到对应页面，返回 index.html 由前端路由处理
-// 如果
+//   - 找不到对应页面且没有 index.html 时，放行给后续路由（gin 默认 404）
 func noRouteStaticIndex(sfs []*StaticFiles) gin.HandlerFunc {
 	indexPageByte := loadIndexPage(sfs)
 	liveIndex := gin.Mode() != gin.ReleaseMode

@@ -80,25 +80,14 @@ fmt.Println("Port:", port)
 
 ## 安裝步驟 / Installation Steps
 
-1. **確保 Go 環境**
-確認已安裝 Go（建議使用 1.16 或以上版本），並設置好 `GOPATH`。
-2. **下載項目**
-在終端運行以下命令：
-```bash
-go get -u github.com/e2u/e2util/e2env
-```
-3. **驗證安裝**
-在代碼中導入 `github.com/e2u/e2util/e2env`，運行 `go build` 或 `go run`，若無錯誤則安裝成功。
+1. **確保 Go 環境 / Ensure Go Environment**：確認已安裝 Go（建議 1.16 或以上版本）。Confirm Go (1.16 or higher recommended) is installed.
+2. **下載項目 / Download the Package**：在終端運行以下命令 / run in your terminal:
 
-1. **Ensure Go Environment**
-Confirm Go (version 1.16 or higher recommended) is installed and `GOPATH` is set.
-2. **Download the Package**
-Run the following command in your terminal:
-```bash
-go get -u github.com/e2u/e2util/e2env
-```
-3. **Verify Installation**
-Import `github.com/e2u/e2util/e2env` in your code and run `go build` or `go run`. Success indicates proper installation.
+   ```bash
+   go get -u github.com/e2u/e2util/e2env
+   ```
+
+3. **驗證安裝 / Verify Installation**：導入 `github.com/e2u/e2util/e2env` 後運行 `go build` 或 `go run`，無錯誤即安裝成功。Import the package and run `go build` or `go run`; success means it is installed.
 
 ---
 
@@ -117,4 +106,12 @@ Import `github.com/e2u/e2util/e2env` in your code and run `go build` or `go run`
 - **Simple Usage**: Integrates with the `flag` package, requiring a call to `flag.Parse()` to parse parameters.
 
 ---
-```
+
+## 注意事項 / Notes
+
+- **必須調用 `flag.Parse()`**：若未調用，flag 值不會被解析，環境變量以外的來源不生效。`flag.Parse()` must be called by the caller, otherwise command-line values are never applied.
+- **優先級**：環境變量存在且非空（且能成功解析）時直接採用，優先於命令行參數與默認值。Precedence: non-empty, parseable env var wins over flag and default.
+- **解析失敗回退**：環境變量解析失敗時（例如 `PORT=abc` 傳給 `EnvIntVar`）會跳過環境變量，改用 flag/默認值，不會報錯。Unparsable env values silently fall back to flag/default rather than erroring.
+- **usage 字符串自動增強**：註冊 flag 時 usage 會自動前置 `ENV_KEY=default值 ,原始usage`，`-h` 時可 seeing 環境變量名。The registered flag usage is prefixed with `ENV_KEY=default`, so `-h` reveals the env var name.
+- **鍵名規則**：key 中的 `-` 轉為 `_` 並全部大寫後作爲環境變量名（`param-name` → `PARAM_NAME`）；同一 key 重複調用時復用已註冊的 flag，不會 panic。Keys are uppercased with `-` → `_` for the env var name; repeated registration of the same key reuses the existing flag.
+- **返回值**：三個函數都會同時寫入指針並返回讀到的值，可任選其一使用。Each function both sets the pointer and returns the resolved value.

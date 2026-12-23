@@ -126,7 +126,23 @@ func updateUser(c *gin.Context) {
 	if !bindInput(c, &input) {
 		return
 	}
-	if err := cfg.db.Model(&User{}).Where("id = ?", id).Updates(map[string]any{"name": input.Name, "email": input.Email, "roles": input.Roles}).Error; err != nil {
+	// Update only the fields that were provided; clearing roles must go
+	// through PUT /auth/admin/users/:id/roles.
+	updates := map[string]any{}
+	if strings.TrimSpace(input.Name) != "" {
+		updates["name"] = input.Name
+	}
+	if strings.TrimSpace(input.Email) != "" {
+		updates["email"] = input.Email
+	}
+	if len(input.Roles) > 0 {
+		updates["roles"] = input.Roles
+	}
+	if len(updates) == 0 {
+		c.AbortWithStatusJSON(http.StatusBadRequest, errResp(ErrCodeInvalidInput, "no fields to update"))
+		return
+	}
+	if err := cfg.db.Model(&User{}).Where("id = ?", id).Updates(updates).Error; err != nil {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, errResp(ErrCodeInternalServerError, err))
 		return
 	}

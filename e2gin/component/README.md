@@ -1,80 +1,78 @@
----
+# component
 
-# component Documentation
+`e2gin` 的分頁元件：從 gin 查詢參數解析分頁/排序選項，用 gorm 查詢列表並產生 HTML 分頁列。
 
-## 項目概覽 / Project Overview
+Pagination component for `e2gin`: parses pagination/sort options from gin query params, queries a list via gorm, and renders an HTML pagination bar.
 
-`component` 是 `e2gin` 子包的一部分，位於 `github.com/e2u/e2util/e2gin/component`，提供了一組用於 Web 應用中分頁處理的工具函數。它主要功能模塊為：
-- **分頁查詢**：支持從數據庫中查詢分頁數據，並生成 HTML 分頁欄，適用於基於 `gin` 和 `gorm` 的 Web 應用場景。
-此包依賴 `github.com/gin-gonic/gin`、`gorm.io/gorm` 等庫，並整合了 `e2util/e2strconv` 等工具，提供高效的分頁解決方案。
+## 安裝 / Installation
 
-`component` is a sub-package of `e2gin`, located at `github.com/e2u/e2util/e2gin/component`, offering tools for pagination in web applications. Its primary functional module is:
-- **Pagination Query**: Supports querying paginated data from a database and generating an HTML pagination bar, suitable for web applications using `gin` and `gorm`.
-This package depends on libraries like `github.com/gin-gonic/gin` and `gorm.io/gorm`, integrating tools such as `e2util/e2strconv` for efficient pagination solutions.
+```bash
+go get github.com/e2u/e2util/e2gin/component
+```
 
----
+## 功能 / Features
 
-## 使用方法 / Usage
+- **分頁查詢 / Pagination query**：`PaginationList[T any](c *gin.Context, model T, dbQuery *gorm.DB, opts ...*PaginationOption) (*PaginationResult[[]T], error)`
+  泛型函式：自動 Count + Limit/Offset + Order，回傳結構化結果。
+- **查詢參數常數 / Query param names**：
+  - `_ps`（每頁數量，預設 10）、`_pn`（頁碼，預設 1）
+  - `_of`（排序欄位，預設 `created_at`，可逗號分隔多欄）、`_od`（排序方向，僅 `ASC` / `DESC`，預設 `DESC`）
+- **選項 / `PaginationOption`**：`DisablePagination`、`PrePage`、`Page`、`Offset`、`OrderField`、`OrderDirection`、`DisableHtmlBar`、`DisableHeadCount`、`HeadCountName`、`DisableContentRange`
+- **結果 / `PaginationResult[T]`**：`Items`、`Total`、`Pages`、`PrePage`、`Offset`、`Page`、`CurrentPages`、`Html`（分頁列 HTML）、`OrderField`、`OrderDirection`
+- **回應標頭 / Headers**：自動設定 `X-Total-Count` 與 `Content-Range: items a-b/total`（可用選項關閉）
+- **URL 組建 / URL builder**：`BuildQueryUri(c *gin.Context, nv map[string]any, replaceQuery bool) string`
+  在現行查詢參數上覆蓋鍵值並編碼；`replaceQuery=true` 時忽略原有查詢參數。
 
-### 1. 查詢分頁數據並生成分頁欄 / Query Paginated Data and Generate Pagination Bar
+## 用法 / Usage
 
 ```go
 package main
 
 import (
-"github.com/e2u/e2util/e2gin/component"
-"github.com/gin-gonic/gin"
-"gorm.io/gorm"
+    "log"
+    "net/http/httptest"
+
+    "github.com/e2u/e2util/e2gin/component"
+    "github.com/gin-gonic/gin"
+    "gorm.io/gorm"
 )
 
+type Photo struct {
+    ID   uint
+    Name string
+}
+
+func listPhotos(c *gin.Context, db *gorm.DB) {
+    // 查詢範例：GET /photos?_pn=2&_ps=10&_of=id&_od=ASC
+    prs, err := component.PaginationList(c, Photo{}, db, &component.PaginationOption{
+        DisableHtmlBar: true, // API 服務可關掉 HTML 分頁列
+    })
+    if err != nil {
+        log.Println(err)
+        return
+    }
+    log.Printf("total=%d pages=%d items=%d", prs.Total, prs.Pages, prs.CurrentPages)
+    for _, item := range prs.Items {
+        log.Println(item)
+    }
+}
+
 func main() {
-// 假設有一個 gin 上下文和 gorm 數據庫連接 / Assume a gin context and gorm database connection
-c := &gin.Context{}
-db := &gorm.DB{}
+    // 測試環境示範 / demonstrate with a test context
+    w := httptest.NewRecorder()
+    c, _ := gin.CreateTestContext(w)
+    c.Request = httptest.NewRequest("GET", "/photos?_pn=1&_ps=5&_od=ASC", nil)
 
-// 查詢分頁數據 / Query paginated data
-type Photo struct{ ID int }
-prs, err := component.PaginationList(c, &Photo{}, db, &component.PaginationOption{PrePage: 10})
-if err != nil {
-// 處理錯誤 / Handle error
-return
-}
-// 使用分頁結果 / Use pagination result
+    uri := component.BuildQueryUri(c, map[string]any{"_pn": 2}, false)
+    log.Println(uri) // /photos?_od=ASC&_pn=2
 }
 ```
 
----
+分頁列的 HTML 為 `<div class="pagination-wrapper"><ul class="pagination">…</ul></div>`，可直接輸出到模板（`prs.Html` 為 `*template.HTML`，不會被跳脫）。
 
-## 安裝步驟 / Installation Steps
+## 注意事項 / Notes
 
-1. **確保 Go 環境**
-確認已安裝 Go（建議使用 1.16 或以上版本），並設置好 `GOPATH`。
-Ensure Go (version 1.16 or higher recommended) is installed and `GOPATH` is set.
-
-2. **下載項目**
-在終端運行以下命令 / Run the following command in your terminal:
-```bash
-go get -u github.com/e2u/e2util/e2gin/component
-```
-
-3. **驗證安裝**
-在代碼中導入 `github.com/e2u/e2util/e2gin/component`，運行 `go build` 或 `go run`，若無錯誤則安裝成功。
-Import `github.com/e2u/e2util/e2gin/component` in your code and run `go build` or `go run`. Success indicates proper installation.
-
----
-
-## 功能描述 / Features
-
-- **分頁查詢**：`PaginationList` 從數據庫查詢分頁數據，支持自定義每頁數量、排序字段和方向，並返回結構化結果。
-**Pagination Query**: `PaginationList` queries paginated data from a database, supporting custom page size, sort field, and direction, returning a structured result.
-
-- **HTML 分頁欄**：自動生成帶鏈接的分頁 HTML，根據當前頁面和總頁數動態調整顯示範圍。
-**HTML Pagination Bar**: Automatically generates a linked pagination HTML bar, dynamically adjusting the display range based on the current page and total pages.
-
-- **查詢參數解析**：從 `gin.Context` 中解析查詢參數（如頁碼、每頁數量），提供靈活的配置選項。
-**Query Parameter Parsing**: Parses query parameters (e.g., page number, page size) from `gin.Context`, offering flexible configuration options.
-
-- **錯誤處理**：針對數據庫查詢失敗或無效參數返回錯誤，確保健壯性。
-**Error Handling**: Returns errors for database query failures or invalid parameters, ensuring robustness.
-
----
+- 排序欄位會經白名單驗證（僅 `字母/數字/底線`，可含一層 `table.column`），無效值回傳錯誤，避免 SQL 注入。
+- `model` 參數會傳給 `dbQuery.Model(model)`，用來決定資料表。
+- 查詢參數優先於 `PaginationOption` 的預設值（`PrePage`、`Page`、`OrderField`、`OrderDirection`）。
+- `DisablePagination=true` 時會忽略 Limit/Offset，一次取出全部資料。

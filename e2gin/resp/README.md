@@ -1,91 +1,81 @@
----
+# resp
 
-# resp Documentation
+標準化 gin JSON 回應：統一的業務錯誤碼、成功/錯誤輸出函式，並相容 react-admin（`ra-data-json-server`）格式。
 
-## 項目概覽 / Project Overview
+Standardized JSON responses for gin with unified business error codes, plus react-admin (`ra-data-json-server`) compatibility.
 
-`resp` 是 `e2gin` 子包的一部分，位於 `github.com/e2u/e2util/e2gin/resp`，提供用於標準化 HTTP 響應的工具函數，主要支持：
-- **響應處理**：生成標準化的成功和錯誤響應，支持 `gin` 和 `react-admin` 格式。
-此包依賴 `github.com/gin-gonic/gin` 和 `github.com/sirupsen/logrus`，提供一致的響應結構。
+## 安裝 / Installation
 
-`resp` is a sub-package of `e2gin`, located at `github.com/e2u/e2util/e2gin/resp`, offering tools for standardizing HTTP responses, primarily supporting:
-- **Response Handling**: Generates standardized success and error responses, compatible with `gin` and `react-admin` formats.
-This package depends on `github.com/gin-gonic/gin` and `github.com/sirupsen/logrus`, providing a consistent response structure.
-
----
-
-## 使用方法 / Usage
-
-### 1. 返回成功響應 / Return Success Response
-
-```go
-package main
-
-import (
-"github.com/e2u/e2util/e2gin/resp"
-"github.com/gin-gonic/gin"
-)
-
-func main() {
-// 初始化 gin / Initialize gin
-c := &gin.Context{}
-
-// 返回成功響應 / Return success response
-resp.SuccessWithJSON(c, resp.Success, gin.H{"key": "value"})
-}
-```
-
-### 2. 返回錯誤響應 / Return Error Response
-
-```go
-package main
-
-import (
-"github.com/e2u/e2util/e2gin/resp"
-"github.com/gin-gonic/gin"
-)
-
-func main() {
-// 初始化 gin / Initialize gin
-c := &gin.Context{}
-
-// 返回錯誤響應 / Return error response
-resp.AboutWithJSON(c, resp.NotFound, "資源未找到 / Resource not found")
-}
-```
-
----
-
-## 安裝步驟 / Installation Steps
-
-1. **確保 Go 環境**
-確認已安裝 Go（建議使用 1.16 或以上版本），並設置好 `GOPATH`。
-Ensure Go (version 1.16 or higher recommended) is installed and `GOPATH` is set.
-
-2. **下載項目**
-在終端運行以下命令 / Run the following command in your terminal:
 ```bash
-go get -u github.com/e2u/e2util/e2gin/resp
+go get github.com/e2u/e2util/e2gin/resp
 ```
 
-3. **驗證安裝**
-在代碼中導入 `github.com/e2u/e2util/e2gin/resp`，運行 `go build` 或 `go run`，若無錯誤則安裝成功。
-Import `github.com/e2u/e2util/e2gin/resp` in your code and run `go build` or `go run`. Success indicates proper installation.
+## 功能 / Features
 
----
+- **成功碼 / Success codes**：`Success`(10000)、`Accepted`、`Created`、`NoContent`
+- **錯誤碼 / Error codes**：`BadRequest`(90000)、`Unauthorized`、`Forbidden`、`NotFound`、`ServerError`、`MethodNotAllowed`、`NotAcceptable`、`NotImplemented`、`BadGateway`、`Conflict`、`UnprocessableEntity`
+- **輸出函式 / Writers**：
+  - `SuccessWithJSON(c *gin.Context, code int, data any)`：`gin.H` 會與 `{code, message}` 合併平鋪輸出，其他資料包在 `data` 欄位。
+  - `AboutWithJSON(c *gin.Context, code int, detail any)`：輸出 `{code, message, detail}` 並 `AbortWithStatusJSON`；`detail` 可為 `error`、`string` 或其他型別。
+- **react-admin 相容**：請求帶 `X-Api-Consumer: ra-data-json` 標頭時，直接輸出原始資料，陣列資料自動設定 `X-Total-Count` 標頭。
+- **型別 / Types**：`StatusMessage`（碼表結構）、`ErrorResponse`（`{code, message, detail}`）。
+- **常數 / Constants**：`ConsumerHeader = "X-Api-Consumer"`、`ConsumerTypeRADataJSON = "ra-data-json"`。
 
-## 功能描述 / Features
+每個業務碼都對應一個 HTTP 狀態碼（如 `Success` → 200、`NotFound` → 404、`BadRequest` → 400）。
 
-- **成功響應**：`SuccessWithJSON` 生成標準化成功響應，支持自定義數據和 `react-admin` 格式。
-**Success Response**: `SuccessWithJSON` generates standardized success responses, supporting custom data and `react-admin` format.
+## 用法 / Usage
 
-- **錯誤響應**：`AboutWithJSON` 生成標準化錯誤響應，支持詳細錯誤信息。
-**Error Response**: `AboutWithJSON` generates standardized error responses, supporting detailed error information.
+```go
+package main
 
-- **格式適配**：自動檢測 `X-Api-Consumer` 頭，支持 `react-admin` 的數據格式並設置 `X-Total-Count`。
-**Format Adaptation**: Automatically detects the `X-Api-Consumer` header, supporting `react-admin` data format and setting `X-Total-Count`.
+import (
+    "github.com/e2u/e2util/e2gin/resp"
+    "github.com/gin-gonic/gin"
+)
 
-- **錯誤處理**：針對無效數據類型或反射異常進行恢復，確保響應穩定性。
-**Error Handling**: Recovers from invalid data types or reflection errors, ensuring response stability.
+func main() {
+    eng := gin.New()
 
----
+    eng.GET("/ok", func(c *gin.Context) {
+        // 平鋪合併：{"code":10000,"message":"success","key":"value"}
+        resp.SuccessWithJSON(c, resp.Success, gin.H{"key": "value"})
+    })
+
+    eng.GET("/list", func(c *gin.Context) {
+        // 包在 data 欄位：{"code":10000,"message":"success","data":[...]}
+        resp.SuccessWithJSON(c, resp.Success, []int{1, 2, 3})
+    })
+
+    eng.GET("/missing", func(c *gin.Context) {
+        // HTTP 404 + {"code":90003,"message":"not_found","detail":"resource not found"}
+        resp.AboutWithJSON(c, resp.NotFound, "resource not found")
+    })
+
+    _ = eng.Run(":8080")
+}
+```
+
+單元測試中的寫法：
+
+```go
+import (
+    "net/http/httptest"
+    "testing"
+
+    "github.com/e2u/e2util/e2gin/resp"
+    "github.com/gin-gonic/gin"
+)
+
+func TestResp(t *testing.T) {
+    w := httptest.NewRecorder()
+    c, _ := gin.CreateTestContext(w)
+    resp.AboutWithJSON(c, resp.BadRequest, "invalid input")
+    // w.Code == http.StatusBadRequest
+}
+```
+
+## 注意事項 / Notes
+
+- `AboutWithJSON` 會呼叫 `c.AbortWithStatusJSON`，之後的中間件/handler 不會再執行；`SuccessWithJSON` 不會 Abort。
+- react-admin 模式下錯誤回應也會 `Abort`，且回應主體是原始資料而非 `{code, message}` 結構。
+- 未對映的業務碼（不在內建碼表中）會以 `Forbidden` + `forbidden` 處理。

@@ -16,6 +16,7 @@
   <p>{{.T.Register}}</p>
   {{if .Error}}<p>{{.Error}}</p>{{end}}
   <form method="post" action="/auth/register">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
     <label for="username">{{.T.Username}}</label>
     <input id="username" name="username" required minlength="3" autocomplete="username">
     <label for="email">{{.T.Email}}</label>

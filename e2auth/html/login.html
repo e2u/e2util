@@ -17,6 +17,7 @@
   {{if .Notice}}<p>{{.Notice}}</p>{{end}}
   {{if .Error}}<p>{{.Error}}</p>{{end}}
   <form method="post" action="/auth/login">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
     <input type="hidden" name="next" value="{{.Next}}">
     <label for="email">{{.T.Email}}</label>
     <input id="email" name="email" type="email" required autocomplete="username">
@@ -24,6 +25,7 @@
     <input id="password" name="password" type="password" required autocomplete="current-password">
     <label for="mfa_token">{{.T.MFA}}</label>
     <input id="mfa_token" name="mfa_token" inputmode="numeric" autocomplete="one-time-code">
+    <label><input type="checkbox" name="remember_me" value="true"> {{.T.RememberMe}}</label>
     <button type="submit">{{.T.SubmitSignIn}}</button>
   </form>
   <nav>

@@ -2,10 +2,10 @@ package e2auth
 
 import (
 	"fmt"
+	"github.com/google/uuid"
 	"net/http"
 	"strings"
 	"time"
-	"uuid"
 
 	"github.com/e2u/e2util/e2crypto"
 	"github.com/e2u/e2util/e2exec"
@@ -72,7 +72,7 @@ func changeEmail(c *gin.Context) {
 	}
 
 	claims := &jwt.RegisteredClaims{
-		ID:        uuid.NewV4().String(),
+		ID:        uuid.New().String(),
 		Issuer:    issuerRecover,
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(durationRecover)),
 	}

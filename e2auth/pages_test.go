@@ -36,14 +36,33 @@ func TestHTMLLoginSetsCookieAndOpensAccount(t *testing.T) {
 		"password": "Abcdef1!",
 	})
 
+	// CSRF: fetch the login page first to obtain the double-submit cookie.
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/auth/login", nil))
+	csrfToken := ""
+	var cookies []*http.Cookie
+	for _, ck := range w.Result().Cookies() {
+		if ck.Name == csrfCookie {
+			csrfToken = ck.Value
+			cookies = append(cookies, ck)
+		}
+	}
+	if csrfToken == "" {
+		t.Fatal("missing csrf cookie from login page")
+	}
+
 	form := url.Values{}
 	form.Set("email", "page@example.com")
 	form.Set("password", "Abcdef1!")
 	form.Set("next", "/auth/account")
+	form.Set(csrfFieldName, csrfToken)
 	req := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "text/html")
-	w := httptest.NewRecorder()
+	for _, ck := range cookies {
+		req.AddCookie(ck)
+	}
+	w = httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("form login %d %s", w.Code, w.Body.String())

@@ -19,6 +19,7 @@ type pageCopy struct {
 	Password              string
 	Username              string
 	MFA                   string
+	RememberMe            string
 	SubmitSignIn          string
 	SubmitRegister        string
 	PasswordHint          string
@@ -45,6 +46,7 @@ func copyZH() pageCopy {
 		Password:              "密碼",
 		Username:              "用戶名",
 		MFA:                   "MFA 代碼（如已開啟）",
+		RememberMe:            "保持登入（一年）",
 		SubmitSignIn:          "登入",
 		SubmitRegister:        "註冊",
 		PasswordHint:          "至少 8 位，含大寫、小寫、數字同 !@#$%^&* 其中一個。",
@@ -72,6 +74,7 @@ func copyEN() pageCopy {
 		Password:              "Password",
 		Username:              "Username",
 		MFA:                   "MFA code (if enabled)",
+		RememberMe:            "Keep me signed in (1 year)",
 		SubmitSignIn:          "Sign in",
 		SubmitRegister:        "Register",
 		PasswordHint:          "At least 8 characters, with uppercase, lowercase, a digit, and one of !@#$%^&*.",

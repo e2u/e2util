@@ -2,11 +2,11 @@ package e2auth
 
 import (
 	"fmt"
+	"github.com/google/uuid"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
-	"uuid"
 
 	"github.com/e2u/e2util/e2crypto"
 	"github.com/e2u/e2util/e2jwt"
@@ -65,7 +65,7 @@ func unlockAccount(c *gin.Context) {
 	}
 
 	claims := &jwt.RegisteredClaims{
-		ID:        uuid.NewV4().String(),
+		ID:        uuid.New().String(),
 		Issuer:    issuerUnlock,
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(durationRecover)),
 	}
@@ -88,7 +88,7 @@ func oauthProvider(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusBadRequest, errResp(ErrCodeInvalidInput, "unknown provider"))
 		return
 	}
-	state := uuid.NewV4().String()
+	state := uuid.New().String()
 	url := provider.GetAuthURL(state)
 	c.JSON(http.StatusOK, successResp(gin.H{"auth_url": url, "state": state}))
 }
@@ -108,7 +108,7 @@ func oauthString(info map[string]any, keys ...string) string {
 }
 
 func issueSession(c *gin.Context, user *User) {
-	sessionId := uuid.NewV4().String()
+	sessionId := uuid.New().String()
 	duration := durationSessionLong
 	token, err := generateSessionToken(sessionId, user.Id, duration, cfg)
 	if err != nil {
@@ -157,7 +157,7 @@ func findOrCreateOAuthUser(providerName, accessToken, refreshToken string, userI
 		if name == "" {
 			name = providerName + "-" + extID
 		}
-		id := uuid.NewV4().String()
+		id := uuid.New().String()
 		randPw, _ := e2crypto.RandomString(24)
 		hash, herr := bcrypt.GenerateFromPassword([]byte(randPw+"Aa1!"), bcrypt.DefaultCost)
 		if herr != nil {

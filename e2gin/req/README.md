@@ -1,87 +1,83 @@
----
+# req
 
-# req Documentation
+解析 RESTful API 查詢參數（排序、分頁、過濾、範圍），格式對齊 [react-admin / FakeRest](https://github.com/marmelab/FakeRest)。
 
-## 項目概覽 / Project Overview
+Parse RESTful query parameters (sort, pagination, filter, range) in a react-admin / FakeRest compatible format.
 
-`req` 是 `e2gin` 子包的一部分，位於 `github.com/e2u/e2util/e2gin/req`，提供用於解析 RESTful API 請求參數的工具函數，主要支持：
-- **參數解析**：解析排序、分頁和過濾參數，適用於基於 REST API 的數據查詢場景。
-此包依賴 `github.com/e2u/e2util/e2json` 和 `golang.org/x/exp/maps`，提供高效的參數處理能力。
+## 安裝 / Installation
 
-`req` is a sub-package of `e2gin`, located at `github.com/e2u/e2util/e2gin/req`, offering tools for parsing RESTful API request parameters, primarily supporting:
-- **Parameter Parsing**: Parses sort, pagination, and filter parameters, suitable for REST API data query scenarios.
-This package depends on `github.com/e2u/e2util/e2json` and `golang.org/x/exp/maps`, providing efficient parameter handling.
-
----
-
-## 使用方法 / Usage
-
-### 1. 解析排序參數 / Parse Sort Parameters
-
-```go
-package main
-
-import (
-"fmt"
-"github.com/e2u/e2util/e2gin/req"
-)
-
-func main() {
-// 解析排序參數 / Parse sort parameters
-sort, _ := req.ParseSortPayload(`["published_at", "DESC"]`)
-fmt.Println("字段 / Field:", sort.Field, "順序 / Order:", sort.Order)
-}
-```
-
-### 2. 解析分頁參數 / Parse Pagination Parameters
-
-```go
-package main
-
-import (
-"fmt"
-"github.com/e2u/e2util/e2gin/req"
-)
-
-func main() {
-// 解析分頁參數 / Parse pagination parameters
-pagination, _ := req.ParsePaginationPayload(`{"page": 2, "perPage": 20}`)
-fmt.Println("頁碼 / Page:", pagination.Page, "每頁數量 / PerPage:", pagination.PrePage)
-}
-```
-
----
-
-## 安裝步驟 / Installation Steps
-
-1. **確保 Go 環境**
-確認已安裝 Go（建議使用 1.16 或以上版本），並設置好 `GOPATH`。
-Ensure Go (version 1.16 or higher recommended) is installed and `GOPATH` is set.
-
-2. **下載項目**
-在終端運行以下命令 / Run the following command in your terminal:
 ```bash
-go get -u github.com/e2u/e2util/e2gin/req
+go get github.com/e2u/e2util/e2gin/req
 ```
 
-3. **驗證安裝**
-在代碼中導入 `github.com/e2u/e2util/e2gin/req`，運行 `go build` 或 `go run`，若無錯誤則安裝成功。
-Import `github.com/e2u/e2util/e2gin/req` in your code and run `go build` or `go run`. Success indicates proper installation.
+## 功能 / Features
 
----
+- **排序 / Sort**：`ParseSortPayload(s string) (SortPayload, error)`
+  輸入 JSON 陣列 `["field", "ORDER"]`；解析失敗時回傳預設 `id` / `ASC`。
+- **分頁 / Pagination**：`ParsePaginationPayload(s string) (PaginationPayload, error)`
+  輸入 JSON 物件 `{"page": 2, "perPage": 20}`；預設 `Page=1`、`PerPage=10`。
+- **過濾 / Filter**：`ParseFilterPayload(s string) ([]Filter, error)`
+  輸入 FakeRest 風格 JSON，如 `{"price@gte": 100}`，解析出 `Field`、`Value`、`Operator`、`Symbol`。
+  支援的操作符：`@eq`、`@neq`、`@eq_any`、`@neq_any`、`@inc_any`、`@q`、`@lt`、`@lte`、`@gt`、`@gte`、`@like`、`@nlike`、`@is_null`、`@is_not_null`、`@is_empty`；無操作符後綴時預設視為 `@eq`。
+- **範圍 / Range**：`ParseRangePayload(s string) (RangePayload, error)`
+  支援 `type=start-end`（如 `age=18-65`）或 JSON 陣列 `[18, 65]` 兩種格式。
 
-## 功能描述 / Features
+## 用法 / Usage
 
-- **排序解析**：`ParseSortPayload` 解析排序字段和方向，支持 JSON 格式輸入。
-**Sort Parsing**: `ParseSortPayload` parses sort field and direction, supporting JSON format input.
+```go
+package main
 
-- **分頁解析**：`ParsePaginationPayload` 解析頁碼和每頁數量，支持默認值。
-**Pagination Parsing**: `ParsePaginationPayload` parses page number and per-page count, supporting defaults.
+import (
+    "fmt"
+    "log"
 
-- **過濾解析**：`ParseFilterPayload` 解析過濾條件，支持多種操作符（如等於、大於）。
-**Filter Parsing**: `ParseFilterPayload` parses filter conditions, supporting multiple operators (e.g., equals, greater than).
+    "github.com/e2u/e2util/e2gin/req"
+)
 
-- **範圍解析**：`ParseRangePayload` 解析範圍參數，支持正則和 JSON 格式。
-**Range Parsing**: `ParseRangePayload` parses range parameters, supporting regex and JSON formats.
+func main() {
+    // 排序 / sort
+    sort, err := req.ParseSortPayload(`["published_at", "DESC"]`)
+    if err != nil {
+        log.Fatal(err)
+    }
+    fmt.Println(sort.Field, sort.Order) // published_at DESC
 
----
+    // 分頁 / pagination
+    page, _ := req.ParsePaginationPayload(`{"page": 2, "perPage": 20}`)
+    fmt.Println(page.Page, page.PerPage) // 2 20
+
+    // 過濾 / filter
+    filters, _ := req.ParseFilterPayload(`{"price@gte": 100, "author@like": "Gibson", "title": "Dune"}`)
+    for _, f := range filters {
+        fmt.Println(f.Field, f.Operator, f.Symbol, f.Value)
+        // price @gte >= 100 / author @like ILIKE Gibson / title @eq = Dune
+    }
+
+    // 範圍 / range
+    r, _ := req.ParseRangePayload("created_at=100-200")
+    fmt.Println(r.Type, r.Start, r.End) // created_at 100 200
+}
+```
+
+在 gin handler 中搭配 `c.Query(...)` 使用：
+
+```go
+import (
+    "github.com/e2u/e2util/e2gin/req"
+    "github.com/gin-gonic/gin"
+)
+
+func listPhotos(c *gin.Context) {
+    page, _ := req.ParsePaginationPayload(`{"page": ` + c.Query("_page") + `, "perPage": 10}`)
+    sort, _ := req.ParseSortPayload(`["id", "DESC"]`)
+    _ = page
+    _ = sort
+    // 再依 payload 組合 gorm 查詢…
+}
+```
+
+## 注意事項 / Notes
+
+- 輸入皆為 JSON 字串格式；格式錯誤時回傳 `error`，`ParseSortPayload` 會同時給出預設值（`id` / `ASC`）。
+- `Filter.Operator` 保留原始 `@xxx` 後綴，`Symbol` 是對應的 SQL 運算子（如 `>=`、`ILIKE`），方便直接拼進 SQL；`@lte` 的 Symbol 含尾端空白（源碼現況）。
+- 本包只做參數解析，不會執行資料庫查詢，需自行搭配 gorm 等使用。

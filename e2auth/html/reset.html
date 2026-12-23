@@ -16,6 +16,7 @@
   <p>{{.T.NewPassword}}</p>
   {{if .Error}}<p>{{.Error}}</p>{{end}}
   <form method="post" action="/auth/reset-password/confirm">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
     <input type="hidden" name="token" value="{{.Token}}">
     <label for="password">{{.T.Password}}</label>
     <input id="password" name="password" type="password" required minlength="8" autocomplete="new-password">

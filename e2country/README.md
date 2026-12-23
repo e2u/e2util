@@ -109,25 +109,14 @@ break
 
 ## 安裝步驟 / Installation Steps
 
-1. **確保 Go 環境**
-確認已安裝 Go（建議使用 1.16 或以上版本），並設置好 `GOPATH`。
-2. **下載項目**
-在終端運行以下命令：
-```bash
-go get -u github.com/e2u/e2util/e2country
-```
-3. **驗證安裝**
-在代碼中導入 `github.com/e2u/e2util/e2country`，運行 `go build` 或 `go run`，若無錯誤則安裝成功。
+1. **確保 Go 環境 / Ensure Go Environment**：確認已安裝 Go（建議 1.16 或以上版本）。Confirm Go (1.16 or higher recommended) is installed.
+2. **下載項目 / Download the Package**：在終端運行以下命令 / run in your terminal:
 
-1. **Ensure Go Environment**
-Confirm Go (version 1.16 or higher recommended) is installed and `GOPATH` is set.
-2. **Download the Package**
-Run the following command in your terminal:
-```bash
-go get -u github.com/e2u/e2util/e2country
-```
-3. **Verify Installation**
-Import `github.com/e2u/e2util/e2country` in your code and run `go build` or `go run`. Success indicates proper installation.
+   ```bash
+   go get -u github.com/e2u/e2util/e2country
+   ```
+
+3. **驗證安裝 / Verify Installation**：導入 `github.com/e2u/e2util/e2country` 後運行 `go build` 或 `go run`，無錯誤即安裝成功。Import the package and run `go build` or `go run`; success means it is installed.
 
 ---
 
@@ -144,4 +133,14 @@ Import `github.com/e2u/e2util/e2country` in your code and run `go build` or `go 
 - **Lightweight Design**: Data is stored as a static slice, requiring no external dependencies, ideal for quick integration.
 
 ---
-```
+
+## 注意事項 / Notes
+
+- **純數據包**：本包只導出靜態切片 `CountryCodes` 與結構體 `CountryCode`，不提供查詢函數；查詢需自行遍歷切片。
+  **Data-only package**: only the static slice `CountryCodes` and the struct `CountryCode` are exported; perform lookups by iterating the slice yourself.
+- **一碼多國**：同一電話區號可對應多個國家或地區（例如 `"1"` 同時對應 Canada 與 United States，`"7"` 對應 Kazakhstan 與 Russia），按 `CountryCode` 查詢時須處理多筆結果。
+  **Shared dialing codes**: one phone code may map to several countries (e.g. `"1"` → Canada and United States); handle multiple matches when querying by `CountryCode`.
+- **數據品質**：靜態數據可能含個別筆誤或過時條目（例如 Indonesia 的 `ISOCode2` 目前標為 `"Key"` 而非 `"ID"`，`"599"` 同時對應 Curacao 與已廢除的 Netherlands Antilles）。若需嚴格 ISO 3166-1 校驗，請自行核對數據。
+  **Data quality**: the static list may contain typos or obsolete entries (e.g. Indonesia's `ISOCode2` is currently `"Key"` instead of `"ID"`). Verify against the official ISO 3166-1 list if strict correctness is required.
+- **territory 與 country 混列**：部分條目為屬地或特殊地區（如 Hong Kong、Macau、Taiwan），並非主權國家，使用時請注意業務語義。
+  Some entries are territories or special regions rather than sovereign states; mind the semantics in your business logic.

@@ -1,10 +1,10 @@
 package e2auth
 
 import (
+	"github.com/google/uuid"
 	"net/http"
 	"strings"
 	"time"
-	"uuid"
 
 	"github.com/e2u/e2util/e2jwt"
 	"github.com/gin-gonic/gin"
@@ -17,6 +17,8 @@ func login(c *gin.Context) {
 		Password string `json:"password" form:"password" binding:"required,min=8"`
 		Email    string `json:"email" form:"email" binding:"omitempty,email"`
 		MFAToken string `json:"mfa_token" form:"mfa_token"`
+		// RememberMe extends the session lifetime when checked on the login form.
+		RememberMe bool `json:"remember_me" form:"remember_me"`
 	}
 
 	if !bindInput(c, &input) {
@@ -74,10 +76,12 @@ func login(c *gin.Context) {
 		cfg.logger.Warnf("failed to clear login failures: %v", err)
 	}
 
-	sessionId := uuid.NewV4().String()
+	sessionId := uuid.New().String()
 	// Create session
-	// duration := e2var.IfElse(input.RememberMe, true, durationSession, durationSessionLong)
-	duration := durationSessionLong
+	duration := durationSession
+	if input.RememberMe {
+		duration = durationSessionLong
+	}
 	token, err := generateSessionToken(sessionId, user.Id, duration, cfg)
 	if err != nil {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, errResp(ErrCodeInternalServerError, err))

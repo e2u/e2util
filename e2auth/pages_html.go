@@ -91,9 +91,14 @@ func labeledInput(id, name, typ, label string, extra h.Attr) []h.TAG {
 	}
 }
 
+func csrfField(vm pageVM) h.TAG {
+	return h.T("input", h.Attr{"type": "hidden", "name": csrfFieldName, "value": vm.CSRFToken})
+}
+
 func loginBody(vm pageVM) []h.TAG {
 	fields := []h.TAG{
 		h.T("input", h.Attr{"type": "hidden", "name": "next", "value": vm.Next}),
+		csrfField(vm),
 	}
 	t := vm.T
 	fields = append(fields, labeledInput("email", "email", "email", t.Email, h.Attr{"required": true, "autocomplete": "username"})...)
@@ -117,7 +122,8 @@ func loginBody(vm pageVM) []h.TAG {
 
 func registerBody(vm pageVM) []h.TAG {
 	t := vm.T
-	fields := labeledInput("username", "username", "text", t.Username, h.Attr{"required": true, "minlength": "3", "autocomplete": "username"})
+	fields := []h.TAG{csrfField(vm)}
+	fields = append(fields, labeledInput("username", "username", "text", t.Username, h.Attr{"required": true, "minlength": "3", "autocomplete": "username"})...)
 	fields = append(fields, labeledInput("email", "email", "email", t.Email, h.Attr{"required": true, "autocomplete": "email"})...)
 	fields = append(fields, labeledInput("password", "password", "password", t.Password, h.Attr{"required": true, "minlength": "8", "autocomplete": "new-password"})...)
 	fields = append(fields, h.T("p", h.A("class", "hint"), t.PasswordHint))
@@ -135,7 +141,8 @@ func registerBody(vm pageVM) []h.TAG {
 
 func forgotBody(vm pageVM) []h.TAG {
 	t := vm.T
-	fields := labeledInput("email", "email", "email", t.Email, h.Attr{"required": true, "autocomplete": "email"})
+	fields := []h.TAG{csrfField(vm)}
+	fields = append(fields, labeledInput("email", "email", "email", t.Email, h.Attr{"required": true, "autocomplete": "email"})...)
 	fields = append(fields, h.T("button", h.A("type", "submit"), t.SendReset))
 	out := []h.TAG{
 		langNav(vm),
@@ -151,6 +158,7 @@ func forgotBody(vm pageVM) []h.TAG {
 func resetBody(vm pageVM) []h.TAG {
 	fields := []h.TAG{
 		h.T("input", h.Attr{"type": "hidden", "name": "token", "value": vm.Token}),
+		csrfField(vm),
 	}
 	t := vm.T
 	fields = append(fields, labeledInput("password", "password", "password", t.Password, h.Attr{"required": true, "minlength": "8", "autocomplete": "new-password"})...)

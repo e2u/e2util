@@ -300,6 +300,36 @@ fmt.Println("File deleted successfully")
 }
 ```
 
+### 6. 存儲選項與 File 準備 / Storage Options and File Preparation
+
+`StorageFile(f *File, opts ...Options)` 會先呼叫 `f.Prepare()`：從內嵌的 `io.Reader` 讀出內容、計算 SHA256 `Hash` 與 `Size`，再寫入元數據與內容。你也可以在呼叫 `StorageFile` 前先自行 `Prepare()` 檢查（例如 `Key` 為空會報 `missing key`）。
+
+`StorageFile` calls `f.Prepare()` first: it reads the embedded `io.Reader`, computes the SHA256 `Hash` and `Size`, then stores metadata and content. You can also call `Prepare()` yourself beforehand to validate input (e.g. an empty `Key` fails with `missing key`).
+
+`Options` 提供 `ForceOverwrite`（`DefaultOptions()` 預設為 `false`，可用 `WithForceOverwrite(true)` 設定；目前為保留選項，存儲行為不受影響）：
+
+```go
+import "github.com/e2u/e2util/e2bdb"
+
+opt := e2bdb.DefaultOptions().WithForceOverwrite(true)
+if err := db.StorageFile(file, opt); err != nil {
+    // handle error
+}
+```
+
+`Options` provides `ForceOverwrite` (`DefaultOptions()` defaults to `false`; set it via `WithForceOverwrite(true)`; it is currently a reserved option and does not change storage behavior).
+
+`New(path string, opts ...badger.Options)` 也可傳入自訂的 `badger.Options`（如壓縮、值日誌大小）；不傳時使用 `badger.DefaultOptions(path)` 並啟用 `CompactL0OnClose`。`File` 的其他欄位（`Name`、`Type`、`LastModified`）會一併存入元數據，`LoadFile` 讀回後可直接使用 `file.Content()` 或 `file.Reader`。
+
+`New` also accepts custom `badger.Options` (e.g. compression, value-log size); without them it uses `badger.DefaultOptions(path)` with `CompactL0OnClose` enabled. Other `File` fields (`Name`, `Type`, `LastModified`) are stored as metadata; after `LoadFile` use `file.Content()` or `file.Reader`.
+
+---
+
+## 注意事項 / Notes
+
+- `e2bdb` 是嵌入式鍵值存儲（badger），**不需要外部服務**，只需一個可讀寫的本機目錄作為 `path`；同一時間只建議單一進程開啟同一目錄 / `e2bdb` is embedded (badger) and needs **no external service**, only a writable local directory as `path`; a single process should own a given directory.
+- 用完請呼叫 `Close()` 釋放資源 / call `Close()` when done to release resources.
+
 ---
 
 ## 安裝步驟 / Installation Steps

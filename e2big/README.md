@@ -242,4 +242,9 @@ Import `github.com/e2u/e2util/e2big` in your code and run `go build` or `go run`
 - **Zero Constant**: `Zero` provides a high-precision zero constant for comparison or initialization.
 
 ---
-```
+
+## 注意事項 / Notes
+
+- 所有運算函式回傳型別為 `decimal.Decimal`（`github.com/shopspring/decimal`），可用 `.String()` 輸出字串、`.InexactFloat64()` 轉回 `float64`、`.Equal(Zero)` 與零比較。
+- `FloatDiv` / `FloatDivN` 除數為 0 時會 panic；`FloatMod` 同理。
+- `*N` 版本為可變參數（variadic），支援 2 個以上運算元，由左至右依序運算。

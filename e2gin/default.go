@@ -3,13 +3,13 @@ package e2gin
 import (
 	"bytes"
 	"fmt"
+	"github.com/google/uuid"
 	"html/template"
 	"io/fs"
 	"maps"
 	"regexp"
 	"strings"
 	"time"
-	"uuid"
 
 	"github.com/e2u/e2util/e2crypto"
 	"github.com/gin-gonic/gin"
@@ -31,7 +31,7 @@ type TemplatesOption struct {
 var defaultFuncMap = template.FuncMap{
 	"nonce": func() string {
 		if v, err := e2crypto.RandomString(16); err != nil {
-			return uuid.NewV4().String()
+			return uuid.New().String()
 		} else {
 			return v
 		}

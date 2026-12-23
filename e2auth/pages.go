@@ -35,6 +35,8 @@ type pageVM struct {
 	T         pageCopy
 	LangURLZH string
 	LangURLEN string
+	// CSRFToken is rendered as a hidden form field (double-submit pattern).
+	CSRFToken string
 }
 
 func pageAppName() string {
@@ -52,6 +54,11 @@ func prepareVM(c *gin.Context, name string, vm pageVM) pageVM {
 		vm.HTMLLang = "en"
 	}
 	vm.T = pageCopyFor(lang)
+	if vm.CSRFToken == "" {
+		if v, ok := c.Get(ctxKeyCSRFToken); ok {
+			vm.CSRFToken, _ = v.(string)
+		}
+	}
 	if vm.AppName == "" {
 		vm.AppName = pageAppName()
 	}

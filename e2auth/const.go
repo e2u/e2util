@@ -18,11 +18,11 @@ const (
 	ErrCodeUserExists          ErrCode = "user_exists"
 	ErrCodeInternalServerError ErrCode = "internal_server_error"
 	ErrCodeUnauthorized        ErrCode = "unauthorized"
-	// ErrCodeInvalidCSRFToken    ErrCode = "invalid_csrf_token"
-	ErrCodeInvalidToken  ErrCode = "invalid_token"
-	ErrCodeForbidden     ErrCode = "forbidden"
-	ErrCodeMFARequired   ErrCode = "mfa_required"
-	ErrCodeAccountLocked ErrCode = "account_locked"
+	ErrCodeInvalidCSRFToken    ErrCode = "invalid_csrf_token"
+	ErrCodeInvalidToken        ErrCode = "invalid_token"
+	ErrCodeForbidden           ErrCode = "forbidden"
+	ErrCodeMFARequired         ErrCode = "mfa_required"
+	ErrCodeAccountLocked       ErrCode = "account_locked"
 )
 
 type StatusCode string
@@ -36,6 +36,9 @@ const (
 	// issuerCSRF    = "csrf"
 	issuerSession = "session"
 	issuerRecover = "recover"
+
+	// defaultSecretKey is the insecure built-in fallback; warn when it is used.
+	defaultSecretKey = "secret key"
 )
 
 const (
@@ -55,7 +58,11 @@ const (
 const (
 	ctxKeyUserId    = "e2auth/user_id" // namespaced to avoid collisions with other packages
 	ctxKeySessionId = "e2auth/session_id"
+	ctxKeyCSRFToken = "e2auth/csrf_token"
 	issuerUnlock    = "unlock"
-	sessionCookie   = "e2auth_session"
-	langCookie      = "e2auth_lang"
+	// csrfCookie/csrfFieldName implement the double-submit cookie CSRF pattern.
+	csrfCookie    = "e2auth_csrf"
+	csrfFieldName = "csrf_token"
+	sessionCookie = "e2auth_session"
+	langCookie    = "e2auth_lang"
 )
